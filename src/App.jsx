@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Route, Routes } from 'react-router-dom';
 import StartScreen from './components/StartScreen';
 import GameScreen from './components/GameScreen';
 import FeedbackModal from './components/FeedbackModal';
@@ -6,6 +7,8 @@ import BonusCardModal from './components/BonusCardModal';
 import MarioBonus from './components/MarioBonus';
 import EndScreen from './components/EndScreen';
 import ExitModal from './components/ExitModal';
+import AboutPage from './components/AboutPage';
+import NotFoundPage from './components/NotFoundPage';
 import { buildQueue, computeBonusTurns } from './lib/gameLogic';
 import { initAudio, playSound, setMuted } from './lib/audio';
 import { preloadJosephSprites } from './lib/photos';
@@ -24,6 +27,10 @@ const INITIAL = {
   bonusTurns: new Set(),
 };
 
+/* API pública seleccionada de Public APIs (github.com/public-apis/public-apis):
+   Excuser · categoría Entertainment · sin autenticación · devuelve [{ id, excuse, category }] */
+const EXCUSER_URL = 'https://excuser-three.vercel.app/v1/excuse/college';
+
 const ICON_BASE = 'w-14 h-14 rounded-2xl flex items-center justify-center text-3xl';
 const BADGE_BASE = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full';
 
@@ -39,6 +46,31 @@ export default function App() {
 
   const decisionTimer = useRef(null);
   useEffect(() => () => clearTimeout(decisionTimer.current), []);
+
+  /* ---------- Consumo de la API Excuser ---------- */
+  const [excuser, setExcuser] = useState({ status: 'loading', excuse: '', category: '' });
+
+  const fetchExcuse = useCallback(async (signal) => {
+    setExcuser((prev) => ({ ...prev, status: 'loading' }));
+    try {
+      const res = await fetch(EXCUSER_URL, { signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const item = Array.isArray(data) ? data[0] : data;
+      if (!item || !item.excuse) throw new Error('Respuesta sin excusa');
+      setExcuser({ status: 'ok', excuse: item.excuse, category: item.category || 'college' });
+    } catch (err) {
+      if (err.name === 'AbortError') return; // el componente se desmontó
+      setExcuser({ status: 'error', excuse: '', category: '' });
+    }
+  }, []);
+
+  // Al abrir la app se pide una excusa; se cancela si el componente se desmonta
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchExcuse(controller.signal);
+    return () => controller.abort();
+  }, [fetchExcuse]);
 
   /* ---------- Flujo ---------- */
   const startGame = (difficulty) => {
@@ -228,9 +260,9 @@ export default function App() {
   /* ---------- Render ---------- */
   const student = game.queue[game.index];
 
-  return (
+  const home = (
     <>
-      {game.screen === 'start' && <StartScreen onStart={startGame} />}
+      {game.screen === 'start' && <StartScreen onStart={startGame} excuser={excuser} onRefreshExcuse={() => fetchExcuse()} />}
 
       {game.screen === 'game' && student && (
         <GameScreen
@@ -269,5 +301,13 @@ export default function App() {
       {marioOn && <MarioBonus onFinish={handleMarioFinish} />}
       {confirmExit && <ExitModal onCancel={() => setConfirmExit(false)} onConfirm={returnToMenu} />}
     </>
+  );
+
+  return (
+    <Routes>
+      <Route path="/" element={home} />
+      <Route path="/quienes-somos" element={<AboutPage />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }

@@ -17,6 +17,28 @@ npm run build    # genera la carpeta dist/ para publicar
 npm run preview  # prueba el build localmente
 ```
 
+## API externa (Public APIs)
+
+Se consume **Excuser** (https://github.com/public-apis/public-apis → categoría *Entertainment*, sin autenticación).
+La petición está en `src/App.jsx` (`fetchExcuse`) y el resultado se muestra en el menú principal:
+
+```
+GET https://excuser-three.vercel.app/v1/excuse/college
+→ [{ "id": 7, "excuse": "...", "category": "college" }]
+```
+
+Maneja los estados *cargando*, *éxito* y *error* (si la API falla, el juego sigue funcionando).
+
+## Rutas (react-router-dom)
+
+| Ruta | Página |
+|---|---|
+| `/` | Juego |
+| `/quienes-somos` | Equipo y descripción |
+| cualquier otra | Error 404 |
+
+`vercel.json` y `public/_redirects` hacen que las rutas funcionen al publicar en Vercel o Netlify.
+
 ## Estructura
 
 ```
